@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -13,6 +14,7 @@ public sealed class JumpKingAudio : MonoBehaviour
     [Range(0f, 1f)] public float musicVolume = 0.22f;
     [Range(0f, 1f)] public float chargeVolume = 0.34f;
     [Range(0f, 1f)] public float jumpVolume = 0.72f;
+    [Range(0f, 1f)] public float victoryVolume = 0.72f;
 
     [Header("Charge Feedback")]
     [Range(0.1f, 2f)] public float minimumChargePitch = 0.72f;
@@ -23,14 +25,20 @@ public sealed class JumpKingAudio : MonoBehaviour
     private AudioSource musicSource;
     private AudioSource chargeSource;
     private AudioSource jumpSource;
+    private AudioSource victorySource;
     private AudioLowPassFilter chargeFilter;
     private AudioClip generatedMusicClip;
+    private AudioClip generatedVictoryClip;
+    private Coroutine victoryFadeRoutine;
 
     private void Awake()
     {
         generatedMusicClip = MedievalMusicSynth.CreateLoop();
         AudioClip selectedMusic = generatedMusicClip != null ? generatedMusicClip : musicClip;
         musicSource = CreateSource("Music Audio", selectedMusic, true, musicVolume);
+
+        generatedVictoryClip = VictoryFanfareSynth.CreateClip();
+        victorySource = CreateSource("Victory Audio", generatedVictoryClip, false, victoryVolume);
 
         GameObject chargeObject = new GameObject("Charge Audio");
         chargeObject.transform.SetParent(transform, false);
@@ -45,6 +53,9 @@ public sealed class JumpKingAudio : MonoBehaviour
     {
         if (generatedMusicClip != null)
             Destroy(generatedMusicClip);
+
+        if (generatedVictoryClip != null)
+            Destroy(generatedVictoryClip);
     }
 
     private void Start()
@@ -100,6 +111,49 @@ public sealed class JumpKingAudio : MonoBehaviour
         jumpSource.pitch = Mathf.Lerp(0.88f, 1.12f, ratio);
         jumpSource.volume = Mathf.Lerp(jumpVolume * 0.75f, jumpVolume, ratio);
         jumpSource.PlayOneShot(jumpClip);
+    }
+
+    public void BeginVictory(float fadeDuration = 1.25f)
+    {
+        CancelCharge();
+
+        if (victorySource != null && victorySource.clip != null)
+        {
+            victorySource.Stop();
+            victorySource.time = 0f;
+            victorySource.volume = victoryVolume;
+            victorySource.PlayDelayed(0.14f);
+        }
+
+        if (victoryFadeRoutine != null)
+            StopCoroutine(victoryFadeRoutine);
+
+        victoryFadeRoutine = StartCoroutine(FadeOutMusic(fadeDuration));
+    }
+
+    private IEnumerator FadeOutMusic(float duration)
+    {
+        if (musicSource == null || !musicSource.isPlaying)
+        {
+            victoryFadeRoutine = null;
+            yield break;
+        }
+
+        float startVolume = musicSource.volume;
+        float elapsed = 0f;
+        float safeDuration = Mathf.Max(0.05f, duration);
+
+        while (elapsed < safeDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float ratio = Mathf.Clamp01(elapsed / safeDuration);
+            musicSource.volume = Mathf.Lerp(startVolume, 0f, ratio * ratio);
+            yield return null;
+        }
+
+        musicSource.Stop();
+        musicSource.volume = startVolume;
+        victoryFadeRoutine = null;
     }
 
     private AudioSource CreateSource(string objectName, AudioClip clip, bool loop, float volume)

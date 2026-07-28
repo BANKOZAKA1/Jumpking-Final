@@ -28,7 +28,7 @@ public sealed class SummitFinish : MonoBehaviour
         hasFinished = true;
 
         if (player.audioFeedback != null)
-            player.audioFeedback.CancelCharge();
+            player.audioFeedback.BeginVictory();
 
         Rigidbody2D playerBody = player.GetComponent<Rigidbody2D>();
         if (playerBody != null)
