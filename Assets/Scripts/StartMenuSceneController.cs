@@ -14,6 +14,7 @@ public sealed class StartMenuSceneController : MonoBehaviour
     [SerializeField] private GameObject settingsPage;
     [SerializeField] private GameObject creditsPage;
     [SerializeField] private GameObject exitConfirmationPage;
+    [SerializeField] private GameObject gameModePage;
 
     [Header("Settings UI")]
     [SerializeField] private Slider masterVolumeSlider;
@@ -23,6 +24,7 @@ public sealed class StartMenuSceneController : MonoBehaviour
     [Header("Gameplay")]
     [SerializeField] private GameplayScripts player;
     [SerializeField] private CameraFlow cameraFlow;
+    [SerializeField] private LocalCoopModeController localCoopMode;
 
     public void Configure(
         GameObject configuredMainPage,
@@ -74,6 +76,36 @@ public sealed class StartMenuSceneController : MonoBehaviour
     }
 
     public void PlayGame()
+    {
+        ShowPage(gameModePage);
+    }
+
+    public void StartSinglePlayer()
+    {
+        if (localCoopMode != null)
+            localCoopMode.StartSinglePlayer();
+        BeginGameplay();
+    }
+
+    public void StartLocalCoop()
+    {
+        if (localCoopMode != null)
+            localCoopMode.StartLocalCoop();
+        BeginGameplay();
+    }
+
+    public void BackFromModeSelection()
+    {
+        ShowPage(mainPage);
+    }
+
+    public void ConfigureModeSelection(GameObject configuredGameModePage, LocalCoopModeController configuredLocalCoopMode)
+    {
+        gameModePage = configuredGameModePage;
+        localCoopMode = configuredLocalCoopMode;
+    }
+
+    private void BeginGameplay()
     {
         ClimbRecordSystem recordSystem = FindAnyObjectByType<ClimbRecordSystem>();
         if (recordSystem != null)
@@ -152,6 +184,7 @@ public sealed class StartMenuSceneController : MonoBehaviour
         SetPageActive(settingsPage, pageToShow == settingsPage);
         SetPageActive(creditsPage, pageToShow == creditsPage);
         SetPageActive(exitConfirmationPage, pageToShow == exitConfirmationPage);
+        SetPageActive(gameModePage, pageToShow == gameModePage);
 
         if (pageToShow == null)
             return;

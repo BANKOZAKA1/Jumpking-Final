@@ -8,6 +8,8 @@ public class CameraFlow : MonoBehaviour
     public Vector3 offset;
     [Tooltip("The world-space Y coordinate that the bottom edge of the camera may not cross.")]
     public float bottomBoundaryY = -1.078f;
+    [Tooltip("Single-player reloads the scene after falling. Co-op handles each player independently.")]
+    public bool reloadSceneOnFall = true;
 
     private Camera cameraComponent;
     private float fallthreshold = -10f;
@@ -31,7 +33,7 @@ public class CameraFlow : MonoBehaviour
 
         transform.position = new Vector3(offset.x, targetY, offset.z);
 
-        if (Player.position.y < fallthreshold)
+        if (reloadSceneOnFall && Player.position.y < fallthreshold)
         {
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
