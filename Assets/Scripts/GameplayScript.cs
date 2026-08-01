@@ -26,6 +26,12 @@ public class GameplayScripts : MonoBehaviour
     [Header("Audio Feedback")]
     public JumpKingAudio audioFeedback;
 
+    [Header("Player Controls")]
+    [SerializeField] private string playerLabel = "P1";
+    [SerializeField] private KeyCode moveLeftKey = KeyCode.A;
+    [SerializeField] private KeyCode moveRightKey = KeyCode.D;
+    [SerializeField] private KeyCode jumpKey = KeyCode.Space;
+
     // Internal States
     private Rigidbody2D rb;
     private Collider2D bodyCollider;
@@ -43,6 +49,19 @@ public class GameplayScripts : MonoBehaviour
     public float ChargeRatio => maxChargeTime <= 0f ? 0f : chargeTimer / maxChargeTime;
     public Vector2 Velocity => rb == null ? Vector2.zero : rb.linearVelocity;
     public float FacingDirection => facingDirection;
+    public string PlayerLabel => playerLabel;
+
+    public void ConfigureControls(
+        string configuredPlayerLabel,
+        KeyCode configuredMoveLeftKey,
+        KeyCode configuredMoveRightKey,
+        KeyCode configuredJumpKey)
+    {
+        playerLabel = configuredPlayerLabel;
+        moveLeftKey = configuredMoveLeftKey;
+        moveRightKey = configuredMoveRightKey;
+        jumpKey = configuredJumpKey;
+    }
 
     void Start()
     {
@@ -87,7 +106,9 @@ public class GameplayScripts : MonoBehaviour
         // เดินได้เมื่ออยู่บนพื้นและไม่ได้ชาร์จ
         if (isGrounded && !isCharging)
         {
-            horizontalInput = Input.GetAxisRaw("Horizontal");
+            horizontalInput = 0f;
+            if (Input.GetKey(moveLeftKey)) horizontalInput -= 1f;
+            if (Input.GetKey(moveRightKey)) horizontalInput += 1f;
             if (horizontalInput != 0)
             {
                 facingDirection = horizontalInput;
@@ -97,7 +118,7 @@ public class GameplayScripts : MonoBehaviour
         // ระบบชาร์จกระโดด - เริ่มชาร์จเมื่ออยู่บนพื้น
         if (isGrounded)
         {
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (Input.GetKeyDown(jumpKey))
             {
                 isCharging = true;
                 chargeTimer = 0f;
@@ -112,7 +133,7 @@ public class GameplayScripts : MonoBehaviour
             //horizontalInput = 0; // หยุดเดินขณะชาร์จ
             rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
 
-            if (Input.GetKey(KeyCode.Space))
+            if (Input.GetKey(jumpKey))
             {
                 chargeTimer += Time.deltaTime;
                 chargeTimer = Mathf.Min(chargeTimer, maxChargeTime);
@@ -120,7 +141,7 @@ public class GameplayScripts : MonoBehaviour
 
             audioFeedback?.UpdateCharge(ChargeRatio);
 
-            if (Input.GetKeyUp(KeyCode.Space))
+            if (Input.GetKeyUp(jumpKey))
             {
                 ExecuteJump();
             }
@@ -162,8 +183,8 @@ public class GameplayScripts : MonoBehaviour
 
         // เช็กทิศทางกระโดดตอนปล่อยปุ่ม
         float jumpDirectionX = 0f;
-        if (Input.GetKey(KeyCode.A)) jumpDirectionX = -1f;
-        if (Input.GetKey(KeyCode.D)) jumpDirectionX = 1f;
+        if (Input.GetKey(moveLeftKey)) jumpDirectionX = -1f;
+        if (Input.GetKey(moveRightKey)) jumpDirectionX = 1f;
 
         float finalVelocityX = jumpDirectionX * jumpForceX * chargeRatio;
         float finalVelocityY = jumpForceY * chargeRatio;

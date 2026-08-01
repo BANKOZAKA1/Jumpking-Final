@@ -27,6 +27,10 @@ public sealed class SummitFinish : MonoBehaviour
 
         hasFinished = true;
 
+        ClimbRecordSystem recordSystem = FindAnyObjectByType<ClimbRecordSystem>();
+        if (recordSystem != null)
+            recordSystem.FinishRun();
+
         if (player.audioFeedback != null)
             player.audioFeedback.BeginVictory();
 

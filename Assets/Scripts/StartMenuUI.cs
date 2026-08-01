@@ -46,6 +46,15 @@ public static class StartMenuUI
         if (hasShownMenu)
             return;
 
+        StartMenuSceneController sceneController =
+            Object.FindFirstObjectByType<StartMenuSceneController>(FindObjectsInactive.Include);
+        if (sceneController != null)
+        {
+            hasShownMenu = true;
+            sceneController.ShowAtStartup();
+            return;
+        }
+
         hasShownMenu = true;
         Time.timeScale = 0f;
 
@@ -583,7 +592,8 @@ public static class StartMenuUI
             "EventSystem",
             typeof(EventSystem),
             typeof(StandaloneInputModule));
-        Object.DontDestroyOnLoad(eventSystem);
+        if (Application.isPlaying)
+            Object.DontDestroyOnLoad(eventSystem);
     }
 
     private static GameObject CreateContainer(string name, Transform parent)
@@ -753,4 +763,172 @@ public static class StartMenuUI
         rect.sizeDelta = size;
         rect.anchoredPosition = position;
     }
+
+#if UNITY_EDITOR
+    [UnityEditor.MenuItem("Tools/Jump King/Create Editable Start Menu In Scene")]
+    private static void CreateEditableStartMenuInScene()
+    {
+        CreateEditableStartMenuInSceneCore(true);
+    }
+
+    public static void CreateEditableStartMenuInSceneFromAutomation()
+    {
+        CreateEditableStartMenuInSceneCore(false);
+    }
+
+    private static void CreateEditableStartMenuInSceneCore(bool showCompletionDialog)
+    {
+        if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            UnityEditor.EditorUtility.DisplayDialog(
+                "Jump King Start Menu",
+                "Exit Play Mode before creating the editable start menu.",
+                "OK");
+            return;
+        }
+
+        UnityEngine.SceneManagement.Scene scene =
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        if (!scene.IsValid() || string.IsNullOrEmpty(scene.path))
+        {
+            UnityEditor.EditorUtility.DisplayDialog(
+                "Jump King Start Menu",
+                "Save the active scene before creating the editable start menu.",
+                "OK");
+            return;
+        }
+
+        StartMenuSceneController existingController =
+            Object.FindFirstObjectByType<StartMenuSceneController>(FindObjectsInactive.Include);
+        if (existingController != null)
+        {
+            UnityEditor.Selection.activeGameObject = existingController.gameObject;
+            UnityEditor.EditorUtility.DisplayDialog(
+                "Jump King Start Menu",
+                "The scene already contains an editable Start Menu Canvas.",
+                "OK");
+            return;
+        }
+
+        GameplayScripts player = Object.FindFirstObjectByType<GameplayScripts>();
+        CameraFlow cameraFlow = Object.FindFirstObjectByType<CameraFlow>();
+        bool playerWasEnabled = player != null && player.enabled;
+        bool cameraWasEnabled = cameraFlow != null && cameraFlow.enabled;
+        float previousTimeScale = Time.timeScale;
+
+        hasShownMenu = false;
+        CreateMenu();
+
+        GameObject canvasObject = GameObject.Find("Start Menu Canvas");
+        if (canvasObject == null)
+        {
+            RestoreEditorState(player, playerWasEnabled, cameraFlow, cameraWasEnabled, previousTimeScale);
+            throw new System.InvalidOperationException("Start Menu Canvas was not created.");
+        }
+
+        UnityEditor.Undo.RegisterCreatedObjectUndo(canvasObject, "Create editable start menu");
+        StartMenuSceneController controller =
+            UnityEditor.Undo.AddComponent<StartMenuSceneController>(canvasObject);
+
+        Transform root = canvasObject.transform;
+        GameObject mainPage = RequireTransform(root, "Main Page").gameObject;
+        GameObject tutorialPage = RequireTransform(root, "Tutorial Page").gameObject;
+        GameObject settingsPage = RequireTransform(root, "Settings Page").gameObject;
+        GameObject creditsPage = RequireTransform(root, "Credits Page").gameObject;
+        GameObject exitPage = RequireTransform(root, "Exit Confirmation").gameObject;
+
+        Slider volumeSlider =
+            RequireTransform(root, "Settings Page/Settings Card/Master Volume").GetComponent<Slider>();
+        Text volumeLabel =
+            RequireTransform(root, "Settings Page/Settings Card/Volume Label").GetComponent<Text>();
+        Text fullscreenLabel =
+            RequireTransform(root, "Settings Page/Settings Card/Fullscreen Button/Label").GetComponent<Text>();
+
+        controller.Configure(
+            mainPage,
+            tutorialPage,
+            settingsPage,
+            creditsPage,
+            exitPage,
+            volumeSlider,
+            volumeLabel,
+            fullscreenLabel,
+            player,
+            cameraFlow);
+
+        WireButton(root, "Main Page/Play Button", controller.PlayGame);
+        WireButton(root, "Main Page/Tutorial Button", controller.OpenTutorial);
+        WireButton(root, "Main Page/Settings Button", controller.OpenSettings);
+        WireButton(root, "Main Page/Credits Button", controller.OpenCredits);
+        WireButton(root, "Main Page/Exit Button", controller.OpenExitConfirmation);
+        WireButton(root, "Tutorial Page/Tutorial Card/Back Button", controller.BackToMain);
+        WireButton(root, "Settings Page/Settings Card/Fullscreen Button", controller.ToggleFullscreen);
+        WireButton(root, "Settings Page/Settings Card/Back Button", controller.SaveSettingsAndBack);
+        WireButton(root, "Credits Page/Credits Card/Back Button", controller.BackToMain);
+        WireButton(root, "Exit Confirmation/Exit Card/Cancel Button", controller.BackToMain);
+        WireButton(root, "Exit Confirmation/Exit Card/Confirm Exit Button", controller.QuitGame);
+
+        volumeSlider.onValueChanged.RemoveAllListeners();
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(
+            volumeSlider.onValueChanged,
+            controller.SetMasterVolume);
+
+        mainPage.SetActive(true);
+        tutorialPage.SetActive(false);
+        settingsPage.SetActive(false);
+        creditsPage.SetActive(false);
+        exitPage.SetActive(false);
+
+        RestoreEditorState(player, playerWasEnabled, cameraFlow, cameraWasEnabled, previousTimeScale);
+        UnityEditor.EditorUtility.SetDirty(controller);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+        UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+        UnityEditor.Selection.activeGameObject = canvasObject;
+        hasShownMenu = false;
+
+        if (showCompletionDialog)
+        {
+            UnityEditor.EditorUtility.DisplayDialog(
+                "Jump King Start Menu",
+                "Editable Start Menu Canvas was created and saved in the scene.",
+                "OK");
+        }
+    }
+
+    private static void RestoreEditorState(
+        GameplayScripts player,
+        bool playerWasEnabled,
+        CameraFlow cameraFlow,
+        bool cameraWasEnabled,
+        float previousTimeScale)
+    {
+        Time.timeScale = previousTimeScale;
+        if (player != null)
+            player.enabled = playerWasEnabled;
+        if (cameraFlow != null)
+            cameraFlow.enabled = cameraWasEnabled;
+    }
+
+    private static Transform RequireTransform(Transform root, string path)
+    {
+        Transform result = root.Find(path);
+        if (result == null)
+            throw new System.InvalidOperationException("Missing start-menu object: " + path);
+        return result;
+    }
+
+    private static void WireButton(
+        Transform root,
+        string path,
+        UnityEngine.Events.UnityAction callback)
+    {
+        Button button = RequireTransform(root, path).GetComponent<Button>();
+        if (button == null)
+            throw new System.InvalidOperationException("Missing Button component: " + path);
+
+        button.onClick.RemoveAllListeners();
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, callback);
+        UnityEditor.EditorUtility.SetDirty(button);
+    }
+#endif
 }
