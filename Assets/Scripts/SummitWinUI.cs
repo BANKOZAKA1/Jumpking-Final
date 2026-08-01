@@ -126,6 +126,20 @@ public static class SummitWinUI
             Cream);
         SetRect(message.rectTransform, new Vector2(0.5f, 0.49f), new Vector2(740f, 70f));
 
+        ClimbRecordSystem recordSystem = Object.FindAnyObjectByType<ClimbRecordSystem>();
+        string resultLine = recordSystem != null && !string.IsNullOrEmpty(recordSystem.LatestResultText)
+            ? recordSystem.LatestResultText
+            : "CLIMB COMPLETE";
+        Text recordResult = CreateText(
+            "Record Result",
+            card.transform,
+            font,
+            resultLine,
+            24,
+            FontStyle.Bold,
+            GoldLight);
+        SetRect(recordResult.rectTransform, new Vector2(0.5f, 0.40f), new Vector2(760f, 54f));
+
         Button restart = CreateButton(
             "Play Again Button",
             card.transform,

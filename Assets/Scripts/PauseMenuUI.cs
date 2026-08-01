@@ -49,6 +49,22 @@ public sealed class PauseMenuUI : MonoBehaviour
             ResumeGame();
     }
 
+    /// <summary>
+    /// Opens or resumes the pause menu from the serialized mobile HUD button.
+    /// Kept public so the button can invoke it through its controller.
+    /// </summary>
+    public void TogglePauseFromButton()
+    {
+        if (GameObject.Find("Start Menu Canvas") != null ||
+            GameObject.Find("Summit Win Canvas") != null)
+            return;
+
+        if (canvasObject == null)
+            Open();
+        else
+            ResumeGame();
+    }
+
     private void Open()
     {
         gameplay = FindAnyObjectByType<GameplayScripts>();
